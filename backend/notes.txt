@@ -1,0 +1,29 @@
+well were fucked
+
+
+
+
+2. Build the frontend
+
+Rebuild the grid in HTML/CSS
+Wire up JS to send guesses to FastAPI and color the tiles
+
+3. Set up the Raspberry Pi
+
+Build it
+Install Python and FastAPI on it
+Move your project files over
+Run the server on the Pi
+
+4. Host the website
+
+Set up port forwarding on your router so friends can reach the Pi via a link
+Test it from another device
+
+
+Things to remember:
+
+wordle.py is untouched, just import it into FastAPI
+gui.py gets thrown away
+wordle_words.txt stays the same
+You already understand the game logic, the hard part is done

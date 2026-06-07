@@ -1,0 +1,6 @@
+Host creates lobby → gets a room code
+Friends join with code → up to 4-5 players
+Host starts the game → everyone gets the same word
+Everyone races to guess it → grid updates in real time
+First to guess correctly wins → others keep going for 2nd/3rd place
+Top 3 finish if 4+ players

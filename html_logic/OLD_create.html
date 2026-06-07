@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Lobby Dummy</title>
+</head>
+
+<body>
+    <div class="menu-container">
+        <h1> create lobby </h1>
+
+
+        <div class="form-group">
+            <input type="text" id="player-name" placeholder="enter your name" maxlength="12">
+            <button id="create-btn">Create Lobby</button>
+            <p id="name-error" style="color:red; display:none;">enter your name first</p>
+            <p id="fetch-error" style="color:red; display:none;">something went wrong, try again</p>
+        </div>
+
+        <!-- hidden until room is created -->
+        <div class="room-code-display" id="room-code-display" style="display:none;">
+            <p>Share this code with your friends:</p>
+            <h2 id="room-code"></h2>
+            <button id="copy-btn">Copy Code</button>
+            <p id="copy-status" style="display:none; font-size: 0.85em;"></p>
+        </div>
+        
+    </div>
+    <script>
+        document.getElementById("create-btn").addEventListener("click", async () => {
+            const name = document.getElementById("player-name").value.trim()
+            const nameError = document.getElementById("name-error")
+            const fetchError = document.getElementById("fetch-error")
+ 
+            if (!name) {
+                nameError.style.display = "block"
+                return
+            }
+            nameError.style.display = "none"
+            fetchError.style.display = "none"
+ 
+            try {
+                const response = await fetch("/create_game?host_name=" + encodeURIComponent(name), { method: "POST" })
+                const data = await response.json()
+ 
+                if (data.room_code) {
+                    document.getElementById("room-code").textContent = data.room_code
+                    document.getElementById("room-code-display").style.display = "block"
+                } else {
+                    fetchError.style.display = "block"
+                    console.error("no room_code in response:", data)
+                }
+            } catch (err) {
+                fetchError.style.display = "block"
+                console.error("fetch failed:", err)
+            }
+        })
+ 
+        document.getElementById("copy-btn").addEventListener("click", () => {
+            const code = document.getElementById("room-code").textContent.trim()
+            const status = document.getElementById("copy-status")
+ 
+            if (!code) return
+ 
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(code)
+                    .then(() => showCopyStatus(status, "copied!", "green"))
+                    .catch(() => fallbackCopy(code, status))
+            } else {
+                fallbackCopy(code, status)
+            }
+        })
+ 
+        function fallbackCopy(text, statusEl) {
+            const textarea = document.createElement("textarea")
+            textarea.value = text
+            textarea.style.position = "fixed"
+            textarea.style.opacity = "0"
+            document.body.appendChild(textarea)
+            textarea.focus()
+            textarea.select()
+            const success = document.execCommand("copy")
+            document.body.removeChild(textarea)
+            showCopyStatus(statusEl, success ? "copied!" : "select the code and copy manually", success ? "green" : "red")
+        }
+ 
+        function showCopyStatus(el, message, color) {
+            el.textContent = message
+            el.style.color = color
+            el.style.display = "block"
+            setTimeout(() => { el.style.display = "none" }, 2000)
+        }
+
+
+    </script>
+
+    </body>
+</html>
+

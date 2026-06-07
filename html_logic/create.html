@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Lobby</title>
+</head>
+<body>
+    <div class="page-wrapper">
+        <header>
+            <h1>wordle 1v1</h1>
+            <div class="theme-picker" id="theme-picker"></div>
+        </header>
+
+        <div class="container">
+
+            <!-- Create form -->
+            <div id="create-form">
+                <div class="card">
+                    <div class="input-group">
+                        <label class="input-label" for="player-name">your name</label>
+                        <input class="input" type="text" id="player-name" placeholder="enter your name" maxlength="12">
+                    </div>
+                    <p id="name-error" style="color:red; display:none; margin-bottom:.75rem; font-size:.9rem;">enter your name first</p>
+                    <p id="fetch-error" style="color:red; display:none; margin-bottom:.75rem; font-size:.9rem;">something went wrong, try again</p>
+                    <button class="btn btn-primary w-full" id="create-btn">Create Lobby</button>
+                </div>
+            </div>
+
+            <!-- Waiting lobby (hidden until room is created) -->
+            <div id="waiting-lobby" style="display:none;">
+                <div class="card text-center mb-2">
+                    <p class="text-muted input-label">share this code</p>
+                    <div class="room-code mt-1" id="room-code"></div>
+                    <button class="btn btn-ghost mt-2" id="copy-btn">Copy Code</button>
+                    <p id="copy-status" style="display:none; font-size:.85rem; margin-top:.5rem;"></p>
+                </div>
+
+                <div class="card mb-2">
+                    <p class="input-label mb-2">players</p>
+                    <ul id="player-list" style="list-style:none; display:flex; flex-direction:column; gap:.6rem;"></ul>
+                </div>
+
+                <button class="btn btn-primary w-full" id="start-btn" disabled style="opacity:.5; cursor:not-allowed;">
+                    waiting for players...
+                </button>
+            </div>
+
+        </div>
+    </div>
+    <script src="/static/theme.js"></script>
+    <script>
+        let pollInterval = null
+        let myRoom = ""
+        let myName = ""
+
+        document.getElementById("create-btn").addEventListener("click", async () => {
+            const name = document.getElementById("player-name").value.trim()
+            const nameError = document.getElementById("name-error")
+            const fetchError = document.getElementById("fetch-error")
+
+            if (!name) { nameError.style.display = "block"; return }
+            nameError.style.display = "none"
+            fetchError.style.display = "none"
+
+            try {
+                const res = await fetch("/create_game?host_name=" + encodeURIComponent(name), { method: "POST" })
+                const data = await res.json()
+
+                if (!data.room_code) { fetchError.style.display = "block"; return }
+
+                myRoom = data.room_code
+                myName = name
+                document.getElementById("room-code").textContent = myRoom
+                document.getElementById("create-form").style.display = "none"
+                document.getElementById("waiting-lobby").style.display = "block"
+                updatePlayerList([name])
+                startPolling()
+            } catch (err) {
+                fetchError.style.display = "block"
+                console.error("fetch failed:", err)
+            }
+        })
+
+        document.getElementById("copy-btn").addEventListener("click", () => {
+            const code = document.getElementById("room-code").textContent.trim()
+            const status = document.getElementById("copy-status")
+            if (!code) return
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(code)
+                    .then(() => showCopyStatus(status, "copied!", "var(--accent)"))
+                    .catch(() => fallbackCopy(code, status))
+            } else {
+                fallbackCopy(code, status)
+            }
+        })
+
+        document.getElementById("start-btn").addEventListener("click", async () => {
+            await fetch("/start/" + myRoom, { method: "POST" })
+            clearInterval(pollInterval)
+            window.location.href = "/game?room=" + myRoom + "&name=" + encodeURIComponent(myName)
+        })
+
+        function startPolling() {
+            pollInterval = setInterval(async () => {
+                try {
+                    const res = await fetch("/room/" + myRoom)
+                    const data = await res.json()
+                    if (data.players) {
+                        updatePlayerList(data.players)
+                        const startBtn = document.getElementById("start-btn")
+                        if (data.players.length >= 2) {
+                            startBtn.disabled = false
+                            startBtn.style.opacity = "1"
+                            startBtn.style.cursor = "pointer"
+                            startBtn.textContent = "start game"
+                        }
+                    }
+                } catch (err) {
+                    console.error("poll failed:", err)
+                }
+            }, 2000)
+        }
+
+        function updatePlayerList(players) {
+            const list = document.getElementById("player-list")
+            list.innerHTML = ""
+            players.forEach((p, i) => {
+                const li = document.createElement("li")
+                li.style.cssText = "display:flex; align-items:center; gap:.6rem; color:var(--text-primary); font-weight:600;"
+                li.innerHTML = `<span style="color:var(--accent)">●</span> ${p} ${i === 0 ? '<span class="text-muted" style="font-size:.8rem; font-weight:400;">(host)</span>' : ''}`
+                list.appendChild(li)
+            })
+        }
+
+        function fallbackCopy(text, statusEl) {
+            const textarea = document.createElement("textarea")
+            textarea.value = text
+            textarea.style.cssText = "position:fixed; opacity:0;"
+            document.body.appendChild(textarea)
+            textarea.focus()
+            textarea.select()
+            const success = document.execCommand("copy")
+            document.body.removeChild(textarea)
+            showCopyStatus(statusEl, success ? "copied!" : "select the code and copy manually", success ? "var(--accent)" : "red")
+        }
+
+        function showCopyStatus(el, message, color) {
+            el.textContent = message
+            el.style.color = color
+            el.style.display = "block"
+            setTimeout(() => { el.style.display = "none" }, 2000)
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join Lobby Dummy</title>
+
+    
+</head>
+<body>
+    <div class="page-wrapper">
+        <header>
+                <h1> wordle 1v1 dummy </h1>
+                <div class="theme-picker" id="theme-picker"></div>
+
+        </header>
+
+        <div class="container">
+ 
+            <!-- Join form -->
+            <div id="join-form">
+                <div class="card">
+                    <div class="input-group">
+                        <label class="input-label" for="player-name">your name</label>
+                        <input class="input" type="text" id="player-name" placeholder="enter your name" maxlength="12">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="room-code-input">room code</label>
+                        <input class="input" type="text" id="room-code-input" placeholder="enter 6-letter code" maxlength="6" style="text-transform:uppercase; letter-spacing: .2em;">
+                    </div>
+                    <p id="join-error" style="color:red; display:none; margin-bottom:.75rem; font-size:.9rem;"></p>
+                    <button class="btn btn-primary w-full" id="join-btn">Join Lobby</button>
+                </div>
+            </div>
+ 
+            <!-- Waiting lobby (hidden until joined) -->
+            <div id="waiting-lobby" style="display:none;">
+                <div class="card text-center mb-2">
+                    <p class="text-muted input-label">room code</p>
+                    <div class="room-code mt-1" id="room-code-display"></div>
+                </div>
+ 
+                <div class="card">
+                    <p class="input-label mb-2">players</p>
+                    <ul id="player-list" style="list-style:none; display:flex; flex-direction:column; gap:.6rem;"></ul>
+                </div>
+ 
+                <p class="text-muted text-center mt-2" style="font-size:.85rem;">waiting for host to start the game...</p>
+            </div>
+ 
+        </div>
+    </div>
+    <script src="/static/theme.js"></script>
+    <script>
+        let pollInterval = null
+        let myName = ""
+        let myRoom = ""
+
+        document.getElementById("join-btn").addEventListener("click", async () => {
+            const name = document.getElementById("player-name").value.trim()
+            const code = document.getElementById("room-code-input").value.trim().toUpperCase()
+            const errorEl = document.getElementById("join-error")
+
+            if (!name) { showError(errorEl, "enter your name"); return }
+            if (code.length !== 6) { showError(errorEl, "enter the 6-letter room code"); return }
+            errorEl.style.display = "none"
+
+            try {
+                const response = await fetch("/join/" + code + "?player_name=" + encodeURIComponent(name), { method: "POST" })
+                const data = await response.json()
+
+                if (data.error) { showError(errorEl, data.error); return }
+
+                myName = name
+                myRoom = code
+                document.getElementById("join-form").style.display = "none"
+                document.getElementById("waiting-lobby").style.display = "block"
+                document.getElementById("room-code-display").textContent = code
+                updatePlayerList(data.players)
+                startPolling()
+            } catch (err) {
+                showError(errorEl, "could not connect, try again")
+                console.error(err)
+            }
+        })
+
+        function startPolling() {
+            pollInterval = setInterval(async () => {
+                try {
+                    const res = await fetch("/room/" + myRoom)
+                    const data = await res.json()
+                    if (data.players) updatePlayerList(data.players)
+                    if (data.started) {
+                        clearInterval(pollInterval)
+                        window.location.href = "/game?room=" + myRoom + "&name=" + encodeURIComponent(myName)
+                    }
+                } catch (err) {
+                    console.error("poll failed:", err)
+                }
+            }, 2000)
+        }
+
+        function updatePlayerList(players) {
+            const list = document.getElementById("player-list")
+            list.innerHTML = ""
+            players.forEach((p, i) => {
+                const li = document.createElement("li")
+                li.style.cssText = "display:flex; align-items:center; gap:.6rem; color:var(--text-primary); font-weight:600;"
+                li.innerHTML = `<span style="color:var(--accent)">●</span> ${p} ${i === 0 ? '<span class="text-muted" style="font-size:.8rem; font-weight:400;">(host)</span>' : ''}`
+                list.appendChild(li)
+            })
+        }
+
+        function showError(el, msg) {
+            el.textContent = msg
+            el.style.display = "block"
+        }
+    </script>
+
+    
+
+    </body>
+</html>
+

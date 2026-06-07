@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>game test</title>
+    
+    
+    <style>
+        .game-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 2rem;
+            padding: 1rem;
+            width: 100%;
+        }
+ 
+        .player-board {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: .75rem;
+            padding: 1.25rem;
+            border-radius: 14px;
+            border: 2px solid var(--border);
+            background: var(--bg-secondary);
+            transition: border-color .3s, box-shadow .3s;
+            flex: 1 1 260px;
+            max-width: 340px;
+        }
+ 
+        /* highlight the current player's own board */
+        .player-board.mine {
+            border-color: var(--accent);
+            box-shadow: 0 0 24px var(--accent-glow);
+        }
+ 
+        .board-label {
+            font-size: .8rem;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+ 
+        .board-label.mine-label {
+            color: var(--accent);
+        }
+ 
+        .board-label .you-tag {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: .7rem;
+            margin-left: .4rem;
+        }
+ 
+        /* grid */
+        .wordle-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+        }
+ 
+        .wordle-board .tile {
+            width: 52px;
+            height: 52px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            transition: transform .1s;
+            background: var(--tile-empty-bg);
+            border: 2px solid var(--tile-empty-bdr);
+            color: transparent;
+        }
+ 
+        .wordle-board .tile.active {
+            border-color: var(--border-accent);
+            color: var(--text-primary);
+        }
+ 
+        .wordle-board .tile.correct {
+            background: var(--tile-correct-bg);
+            color: var(--tile-correct-fg);
+            border-color: transparent;
+        }
+ 
+        .wordle-board .tile.present {
+            background: var(--tile-present-bg);
+            color: var(--tile-present-fg);
+            border-color: transparent;
+        }
+ 
+        .wordle-board .tile.absent {
+            background: var(--tile-absent-bg);
+            color: var(--tile-absent-fg);
+            border-color: var(--tile-absent-bdr);
+        }
+ 
+        .tile-pop  { animation: tilePop .12s ease; }
+        .tile-flip { animation: tileFlip .4s ease forwards; }
+        .row-shake { animation: rowShake .4s ease; }
+ 
+        /* keyboard */
+        .keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: center;
+        }
+ 
+        .keyboard-row {
+            display: flex;
+            gap: 5px;
+        }
+ 
+        .key {
+            height: 52px;
+            min-width: 36px;
+            padding: 0 5px;
+            border-radius: 7px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-main);
+            font-size: .8rem;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            transition: transform .1s, background .2s;
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+ 
+        .key:active { transform: scale(.93); }
+        .key-wide   { min-width: 58px; font-size: .72rem; }
+        .key.correct { background: var(--tile-correct-bg); color: var(--tile-correct-fg); border-color: transparent; }
+        .key.present { background: var(--tile-present-bg); color: var(--tile-present-fg); border-color: transparent; }
+        .key.absent  { background: var(--tile-absent-bg);  color: var(--tile-absent-fg);  border-color: var(--tile-absent-bdr); }
+ 
+        /* opp board is smaller and no keyboard */
+        .player-board.opponent .wordle-board .tile {
+            width: 38px;
+            height: 38px;
+            font-size: 1rem;
+            border-radius: 4px;
+        }
+ 
+        /* finished overlay */
+        .board-finished-label {
+            font-size: .75rem;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            padding: 3px 10px;
+            border-radius: 6px;
+            margin-top: .25rem;
+        }
+ 
+        .finished-won  { background: var(--tile-correct-bg); color: var(--tile-correct-fg); }
+        .finished-lost { background: var(--tile-absent-bg);  color: var(--tile-absent-fg); }
+ 
+        /* toast */
+        .toast {
+            position: fixed;
+            top: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-accent);
+            border-radius: 10px;
+            padding: .65rem 1.5rem;
+            font-weight: 600;
+            font-size: .9rem;
+            letter-spacing: .04em;
+            z-index: 100;
+            pointer-events: none;
+            animation: toastIn .2s ease, toastOut .3s ease 1.7s forwards;
+        }
+
+        @keyframes toastIn  { from { opacity:0; transform:translateX(-50%) translateY(-10px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+        @keyframes toastOut { from { opacity:1; } to { opacity:0; } }
+
+    </style>
+</head>
+<body>
+    <div class="page-wrapper" style="padding-bottom: 2rem;">
+        <header>
+            <h1>wordle 1v1</h1>
+            <div style="display:flex; align-items:center; gap:1rem;">
+                <span id="header-room" class="text-muted font-mono" style="font-size:.85rem;"></span>
+                <div class="theme-picker" id="theme-picker"></div>
+            </div>
+        </header>
+        <div id="game-area" class="game-area"></div>
+ 
+        <div id="keyboard-container" class="keyboard mt-2"></div>
+    </div>
+ 
+    <script src="/static/theme.js"></script>
+    <script>
+         // ── state ──────────────────────────────────────────────
+        const params    = new URLSearchParams(window.location.search)
+        const myRoom    = params.get("room")  || ""
+        const myName    = params.get("name")  || ""
+ 
+        document.getElementById("header-room").textContent = myRoom
+ 
+        const ROWS = 6, COLS = 5
+        const KEY_ROWS = [
+            ["Q","W","E","R","T","Y","U","I","O","P"],
+            ["A","S","D","F","G","H","J","K","L"],
+            ["ENTER","Z","X","C","V","B","N","M","⌫"]
+        ]
+ 
+        // my local game state
+        let currentRow  = 0
+        let currentCol  = 0
+        let currentWord = ""
+        let gameOver    = false
+        let myGrid      = Array.from({length: ROWS}, () => Array(COLS).fill({letter:"", state:"empty"}))
+        let keyStates   = {}
+ 
+        // other players: { name: { grid, row, finished, won } }
+        let opponents   = {}
+ 
+        let pollInterval = null
+ 
+        // ── build my board ─────────────────────────────────────
+        function buildMyBoard() {
+            const area = document.getElementById("game-area")
+            area.innerHTML = ""
+ 
+            const board = document.createElement("div")
+            board.className = "player-board mine"
+            board.id = "board-" + myName
+ 
+            const label = document.createElement("div")
+            label.className = "board-label mine-label"
+            label.innerHTML = myName + ' <span class="you-tag">you</span>'
+ 
+            const grid = document.createElement("div")
+            grid.className = "wordle-board"
+            grid.id = "grid-" + myName
+ 
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const tile = document.createElement("div")
+                    tile.className = "tile"
+                    tile.id = `tile-${myName}-${r}-${c}`
+                    grid.appendChild(tile)
+                }
+            }
+ 
+            board.appendChild(label)
+            board.appendChild(grid)
+            area.appendChild(board)
+            buildKeyboard()
+        }
+ 
+        function addOpponentBoard(name) {
+            if (document.getElementById("board-" + name)) return
+            opponents[name] = {
+                grid: Array.from({length: ROWS}, () => Array(COLS).fill({letter:"", state:"empty"})),
+                row: 0, finished: false, won: false
+            }
+ 
+            const area = document.getElementById("game-area")
+            const board = document.createElement("div")
+            board.className = "player-board opponent"
+            board.id = "board-" + name
+ 
+            const label = document.createElement("div")
+            label.className = "board-label"
+            label.textContent = name
+ 
+            const grid = document.createElement("div")
+            grid.className = "wordle-board"
+            grid.id = "grid-" + name
+ 
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const tile = document.createElement("div")
+                    tile.className = "tile"
+                    tile.id = `tile-${name}-${r}-${c}`
+                    grid.appendChild(tile)
+                }
+            }
+ 
+            board.appendChild(label)
+            board.appendChild(grid)
+            area.appendChild(board)
+        }
+ 
+        // ── keyboard ───────────────────────────────────────────
+        function buildKeyboard() {
+            const container = document.getElementById("keyboard-container")
+            container.innerHTML = ""
+            KEY_ROWS.forEach(row => {
+                const rowEl = document.createElement("div")
+                rowEl.className = "keyboard-row"
+                row.forEach(k => {
+                    const btn = document.createElement("div")
+                    btn.className = "key" + (k.length > 1 ? " key-wide" : "")
+                    btn.textContent = k
+                    btn.id = "key-" + k
+                    btn.addEventListener("click", () => handleKey(k))
+                    rowEl.appendChild(btn)
+                })
+                container.appendChild(rowEl)
+            })
+        }
+ 
+        // ── tile helpers ───────────────────────────────────────
+        function getTile(name, r, c) {
+            return document.getElementById(`tile-${name}-${r}-${c}`)
+        }
+ 
+        function setTileLetter(name, r, c, letter) {
+            const t = getTile(name, r, c)
+            if (!t) return
+            t.textContent = letter
+            t.className = "tile " + (letter ? "active" : "")
+            if (letter) { t.classList.add("tile-pop"); setTimeout(() => t.classList.remove("tile-pop"), 120) }
+        }
+ 
+        function setTileState(name, r, c, letter, state) {
+            const t = getTile(name, r, c)
+            if (!t) return
+            t.textContent = letter
+            // staggered flip
+            setTimeout(() => {
+                t.className = "tile tile-flip " + state
+                setTimeout(() => t.classList.remove("tile-flip"), 400)
+            }, c * 80)
+        }
+ 
+        // ── input handling ─────────────────────────────────────
+        document.addEventListener("keydown", e => {
+            if (e.key === "Enter") handleKey("ENTER")
+            else if (e.key === "Backspace") handleKey("⌫")
+            else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase())
+        })
+ 
+        function handleKey(key) {
+            if (gameOver) return
+            if (key === "⌫") {
+                if (currentCol > 0) {
+                    currentCol--
+                    currentWord = currentWord.slice(0, -1)
+                    setTileLetter(myName, currentRow, currentCol, "")
+                }
+            } else if (key === "ENTER") {
+                submitGuess()
+            } else {
+                if (currentCol < COLS) {
+                    setTileLetter(myName, currentRow, currentCol, key)
+                    currentWord += key
+                    currentCol++
+                }
+            }
+        }
+ 
+        async function submitGuess() {
+            if (currentWord.length < COLS) { showToast("not enough letters"); shakeRow(myName, currentRow); return }
+ 
+            const res  = await fetch(`/submit_guess/${myRoom}/${encodeURIComponent(myName)}?guess=${currentWord.toLowerCase()}`, { method: "POST" })
+            const data = await res.json()
+ 
+            if (data.error) { showToast(data.error); shakeRow(myName, currentRow); return }
+ 
+            // colour tiles
+            data.result.forEach((state, c) => {
+                const s = state === "green" ? "correct" : state === "yellow" ? "present" : "absent"
+                setTileState(myName, currentRow, c, currentWord[c], s)
+                // update keyboard
+                const cur = keyStates[currentWord[c]] || "none"
+                const priority = ["correct","present","absent","none"]
+                if (priority.indexOf(s) < priority.indexOf(cur)) {
+                    keyStates[currentWord[c]] = s
+                    const keyEl = document.getElementById("key-" + currentWord[c])
+                    if (keyEl) { keyEl.className = "key " + s }
+                }
+            })
+ 
+            const won = data.result.every(s => s === "green")
+            currentRow++
+            currentCol  = 0
+            currentWord = ""
+ 
+            if (won) {
+                gameOver = true
+                setTimeout(() => showToast("you got it! 🎉"), 500)
+                markFinished(myName, true)
+                await fetch(`/finish/${myRoom}/${encodeURIComponent(myName)}?won=true`, { method: "POST" })
+            } else if (currentRow >= ROWS) {
+                gameOver = true
+                setTimeout(() => showToast("better luck next time"), 500)
+                markFinished(myName, false)
+                await fetch(`/finish/${myRoom}/${encodeURIComponent(myName)}?won=false`, { method: "POST" })
+            }
+        }
+ 
+        function shakeRow(name, row) {
+            for (let c = 0; c < COLS; c++) {
+                const t = getTile(name, row, c)
+                if (t) { t.classList.add("row-shake"); setTimeout(() => t.classList.remove("row-shake"), 400) }
+            }
+        }
+ 
+        function markFinished(name, won) {
+            const board = document.getElementById("board-" + name)
+            if (!board) return
+            let badge = board.querySelector(".board-finished-label")
+            if (!badge) {
+                badge = document.createElement("div")
+                board.appendChild(badge)
+            }
+            badge.className = "board-finished-label " + (won ? "finished-won" : "finished-lost")
+            badge.textContent = won ? "solved ✓" : "out ✗"
+        }
+ 
+        // ── polling for opponent state ─────────────────────────
+        async function pollGameState() {
+            if (!myRoom) return
+            try {
+                const res  = await fetch(`/game_state/${myRoom}`)
+                const data = await res.json()
+ 
+                // add any new opponent boards
+                data.players.forEach(name => {
+                    if (name !== myName) addOpponentBoard(name)
+                })
+ 
+                // update opponent grids
+                if (data.boards) {
+                    Object.entries(data.boards).forEach(([name, boardData]) => {
+                        if (name === myName) return
+                        boardData.guesses.forEach((guess, r) => {
+                            guess.tiles.forEach(({letter, state}, c) => {
+                                const t = getTile(name, r, c)
+                                if (!t) return
+                                t.textContent = letter
+                                t.className = "tile " + (state !== "empty" ? state : "")
+                            })
+                        })
+                        if (boardData.finished && !opponents[name]?.finished) {
+                            opponents[name].finished = true
+                            markFinished(name, boardData.won)
+                        }
+                    })
+                }
+            } catch (err) {
+                console.error("poll failed:", err)
+            }
+        }
+ 
+        // ── toast ──────────────────────────────────────────────
+        function showToast(msg) {
+            const existing = document.querySelector(".toast")
+            if (existing) existing.remove()
+            const t = document.createElement("div")
+            t.className = "toast"
+            t.textContent = msg
+            document.body.appendChild(t)
+            setTimeout(() => t.remove(), 2100)
+        }
+ 
+        // ── init ───────────────────────────────────────────────
+        buildMyBoard()
+        if (myRoom) pollInterval = setInterval(pollGameState, 2000)
+
+    </script>
+
+
+
+
+    
+
+    </body>
+</html>

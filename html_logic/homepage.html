@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wordle 1v1</title>
+    <style>
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60vh;
+            gap: 1rem;
+            text-align: center;
+        }
+
+        .hero-title {
+            font-size: clamp(2rem, 7.5vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            text-shadow: 0 0 40px var(--accent-glow);
+        }
+
+        .hero-sub {
+            color: var(--text-muted);
+            font-size: 1rem;
+            letter-spacing: .06em;
+            margin-bottom: 1rem;
+        }
+
+        .menu-btns {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .menu-btns a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-wrapper">
+        <header>
+            <h1>welcome to hell</h1>
+            <!-- theme picker lives in every header -->
+            <div class="theme-picker" id="theme-picker"></div>
+        </header>
+
+        <div class="hero">
+            <div>
+                <div class="hero-title">Burn Your Friends</div>
+                <p class="hero-sub">race your friends to guess the word</p>
+            </div>
+
+            <div class="menu-btns">
+                <a href="/create"><button class="btn btn-primary">create lobby</button></a>
+                <a href="/join"><button class="btn btn-ghost">join lobby</button></a>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/theme.js"></script>
+</body>
+</html>
